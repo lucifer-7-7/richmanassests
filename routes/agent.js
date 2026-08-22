@@ -294,10 +294,16 @@ router.get('/listings/new', requireAgent, (req, res) => {
   });
 });
 
+// resolve a gallery "e{idx}"/"n{idx}" token to a URL, given the existing-combined and newly-uploaded arrays
+function tokenToUrl(token, existingCombined, newUrls) {
+  if (!token) return null;
+  if (/^e\d+$/.test(token)) return existingCombined[Number(token.slice(1))] || null;
+  if (/^n\d+$/.test(token)) return newUrls[Number(token.slice(1))] || null;
+  return null;
+}
+
 // POST /agent/listings  — create draft
 router.post('/listings', requireAgent, upload.fields([
-  { name: 'img_card', maxCount: 1 },
-  { name: 'img_hero', maxCount: 1 },
   { name: 'gallery',  maxCount: 10 },
 ]), checkCsrf, async (req, res) => {
   const errs = propSvc.validateProperty(req.body);
@@ -314,7 +320,10 @@ router.post('/listings', requireAgent, upload.fields([
   }
   try {
     const files = req.files || {};
-    if (!files.img_card && !files.img_hero && !files.gallery) {
+    const newUrls = files.gallery?.length
+      ? (await Promise.all(files.gallery.map((f, i) => resolveImg(f, `agent-${req.agent.id}-new-${Date.now()}-g${i}`)))).filter(Boolean)
+      : [];
+    if (!newUrls.length) {
       return res.render('agent/listing-form', {
         title: 'Add New Listing | RichManAssets Agent',
         robots: 'noindex,nofollow',
@@ -325,12 +334,11 @@ router.post('/listings', requireAgent, upload.fields([
         csrfToken: genCsrf(req),
       });
     }
-    const propId = req.body.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').slice(0, 30) + '-' + Date.now().toString(36);
-    const imgCard = files.img_card ? await resolveImg(files.img_card[0], `agent-${req.agent.id}-${propId}-card`) : null;
-    const imgHero = files.img_hero ? await resolveImg(files.img_hero[0], `agent-${req.agent.id}-${propId}-hero`) : null;
-    const gallery = files.gallery  ? await Promise.all(files.gallery.map((f, i) => resolveImg(f, `agent-${req.agent.id}-${propId}-g${i}`))) : [];
 
-    const prop = await propSvc.createDraft(req.agent.id, req.body, { img_card: imgCard, img_hero: imgHero, gallery: gallery.filter(Boolean) });
+    const imgHero = tokenToUrl(req.body.hero_pick, [], newUrls) || newUrls[0];
+    const imgCard = tokenToUrl(req.body.card_pick, [], newUrls) || newUrls[0];
+
+    const prop = await propSvc.createDraft(req.agent.id, req.body, { img_card: imgCard, img_hero: imgHero, gallery: newUrls });
 
     // Redirect to payment flow
     req.session.agentFlash = { type: 'ok', msg: `Listing saved as draft. Complete payment to publish it.` };
@@ -370,8 +378,6 @@ router.get('/listings/:id/edit', requireAgent, requirePropertyOwner, (req, res) 
 
 // POST /agent/listings/:id/edit
 router.post('/listings/:id/edit', requireAgent, requirePropertyOwner, upload.fields([
-  { name: 'img_card', maxCount: 1 },
-  { name: 'img_hero', maxCount: 1 },
   { name: 'gallery',  maxCount: 10 },
 ]), checkCsrf, async (req, res) => {
   const errs = propSvc.validateProperty(req.body);
@@ -384,13 +390,35 @@ router.post('/listings/:id/edit', requireAgent, requirePropertyOwner, upload.fie
     });
   }
   try {
-    const files   = req.files || {};
-    const propId  = req.params.id;
-    const imgCard = files.img_card ? await resolveImg(files.img_card[0], `agent-${req.agent.id}-${propId}-card`) : null;
-    const imgHero = files.img_hero ? await resolveImg(files.img_hero[0], `agent-${req.agent.id}-${propId}-hero`) : null;
-    const gallery = files.gallery  ? await Promise.all(files.gallery.map((f, i) => resolveImg(f, `agent-${req.agent.id}-${propId}-g${i}-${Date.now()}`))) : [];
+    const files    = req.files || {};
+    const propId   = req.params.id;
+    const existing = req.property;
 
-    await propSvc.updateDraft(propId, req.agent.id, req.body, { img_card: imgCard, img_hero: imgHero, gallery: gallery.filter(Boolean) });
+    let existingCombined = [];
+    try { existingCombined = JSON.parse(existing.gallery || '[]'); } catch (_) {}
+    if (existing.img_card && !existingCombined.includes(existing.img_card)) existingCombined.push(existing.img_card);
+    if (existing.img_hero && !existingCombined.includes(existing.img_hero)) existingCombined.push(existing.img_hero);
+
+    const newUrls = files.gallery?.length
+      ? (await Promise.all(files.gallery.map((f, i) => resolveImg(f, `agent-${req.agent.id}-${propId}-g${i}-${Date.now()}`)))).filter(Boolean)
+      : [];
+
+    const removeTokens = [].concat(req.body.gallery_remove || []);
+    const orderTokens = req.body.gallery_order
+      ? req.body.gallery_order.split(',').filter(Boolean)
+      : existingCombined.map((_, i) => 'e' + i);
+    const keptExisting = orderTokens
+      .filter((t) => !removeTokens.includes(t) && /^e\d+$/.test(t))
+      .map((t) => existingCombined[Number(t.slice(1))])
+      .filter(Boolean);
+    const finalGallery = keptExisting.concat(newUrls);
+
+    let imgHero = tokenToUrl(req.body.hero_pick, existingCombined, newUrls);
+    if (!imgHero || !finalGallery.includes(imgHero)) imgHero = finalGallery[0] || null;
+    let imgCard = tokenToUrl(req.body.card_pick, existingCombined, newUrls);
+    if (!imgCard || !finalGallery.includes(imgCard)) imgCard = finalGallery[0] || null;
+
+    await propSvc.updateDraft(propId, req.agent.id, req.body, { img_card: imgCard, img_hero: imgHero, gallery: finalGallery });
     req.session.agentFlash = { type: 'ok', msg: 'Listing updated.' };
     res.redirect(`/agent/listings/${encodeURIComponent(propId)}/pay`);
   } catch (err) {
@@ -465,19 +493,39 @@ router.get('/listings/:id/manage', requireAgent, requirePropertyOwner, (req, res
 
 // POST /agent/listings/:id/manage
 router.post('/listings/:id/manage', requireAgent, requirePropertyOwner, upload.fields([
-  { name: 'img_card', maxCount: 1 },
-  { name: 'img_hero', maxCount: 1 },
   { name: 'gallery',  maxCount: 10 },
 ]), checkCsrf, async (req, res) => {
   const propId = req.params.id;
   try {
-    const files   = req.files || {};
-    const imgCard = files.img_card ? await resolveImg(files.img_card[0], `agent-${req.agent.id}-${propId}-card`) : null;
-    const imgHero = files.img_hero ? await resolveImg(files.img_hero[0], `agent-${req.agent.id}-${propId}-hero`) : null;
-    const gallery = files.gallery  ? await Promise.all(files.gallery.map((f, i) => resolveImg(f, `agent-${req.agent.id}-${propId}-g${i}-${Date.now()}`))) : [];
+    const files    = req.files || {};
+    const existing = req.property;
+
+    let existingCombined = [];
+    try { existingCombined = JSON.parse(existing.gallery || '[]'); } catch (_) {}
+    if (existing.img_card && !existingCombined.includes(existing.img_card)) existingCombined.push(existing.img_card);
+    if (existing.img_hero && !existingCombined.includes(existing.img_hero)) existingCombined.push(existing.img_hero);
+
+    const newUrls = files.gallery?.length
+      ? (await Promise.all(files.gallery.map((f, i) => resolveImg(f, `agent-${req.agent.id}-${propId}-g${i}-${Date.now()}`)))).filter(Boolean)
+      : [];
+
+    const removeTokens = [].concat(req.body.gallery_remove || []);
+    const orderTokens = req.body.gallery_order
+      ? req.body.gallery_order.split(',').filter(Boolean)
+      : existingCombined.map((_, i) => 'e' + i);
+    const keptExisting = orderTokens
+      .filter((t) => !removeTokens.includes(t) && /^e\d+$/.test(t))
+      .map((t) => existingCombined[Number(t.slice(1))])
+      .filter(Boolean);
+    const finalGallery = keptExisting.concat(newUrls);
+
+    let imgHero = tokenToUrl(req.body.hero_pick, existingCombined, newUrls);
+    if (!imgHero || !finalGallery.includes(imgHero)) imgHero = finalGallery[0] || null;
+    let imgCard = tokenToUrl(req.body.card_pick, existingCombined, newUrls);
+    if (!imgCard || !finalGallery.includes(imgCard)) imgCard = finalGallery[0] || null;
 
     await propSvc.updatePublishedListing(propId, req.agent.id, req.body, {
-      img_card: imgCard, img_hero: imgHero, gallery: gallery.filter(Boolean),
+      img_card: imgCard, img_hero: imgHero, gallery: finalGallery,
     });
     req.session.agentFlash = { type: 'ok', msg: 'Listing updated successfully.' };
     res.redirect(`/agent/listings/${encodeURIComponent(propId)}/manage`);

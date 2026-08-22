@@ -110,34 +110,62 @@
   .bank-logo-wrap img{max-height:40px;max-width:110px;width:auto;object-fit:contain;display:block}
   .bank-name{font-size:10.5px;color:var(--ink-3);line-height:1.3;letter-spacing:.01em;text-align:center}
 
-  /* FAQ section */
+  /* FAQ accordion */
   .faq-item{
     border-bottom:1px solid var(--line);
-    padding:24px 0;
   }
   .faq-item:last-child{border-bottom:0}
   .faq-q{
+    display:flex;align-items:center;justify-content:space-between;gap:20px;
     font-family:var(--f-display);
     font-size:clamp(17px,2vw,21px);
     font-weight:400;
     line-height:1.25;
     color:var(--ink);
-    margin-bottom:10px;
-    cursor:default;
+    padding:22px 0;
+    cursor:pointer;
+    user-select:none;
+    transition:color .2s var(--ease);
+  }
+  .faq-q:hover{color:var(--accent)}
+  .faq-q:focus-visible{outline:2px solid var(--accent);outline-offset:4px;border-radius:4px}
+  .faq-q .faq-ic{
+    flex:none;width:22px;height:22px;border-radius:50%;
+    display:grid;place-items:center;color:var(--ink-3);
+    border:1px solid var(--line);
+    transition:transform .3s var(--ease),background .2s var(--ease),border-color .2s var(--ease),color .2s var(--ease);
+  }
+  .faq-q .faq-ic svg{width:11px;height:11px}
+  .faq-item:not(.is-collapsed) .faq-q .faq-ic{
+    transform:rotate(45deg);
+    background:var(--ink);border-color:var(--ink);color:var(--paper);
   }
   .faq-answer{
     color:var(--ink-3);
     font-size:15px;
     line-height:1.72;
     max-width:72ch;
+    overflow:hidden;
+    max-height:600px;
+    padding-bottom:22px;
+    transition:max-height .35s var(--ease),opacity .3s var(--ease),padding-bottom .35s var(--ease);
+    opacity:1;
+  }
+  .faq-item.is-collapsed .faq-answer{
+    max-height:0;
+    opacity:0;
+    padding-bottom:0;
   }
   .faq-answer a{color:var(--accent);text-decoration:underline;text-underline-offset:3px}
   .faq-answer strong{color:var(--ink-2)}
+  @media(prefers-reduced-motion:reduce){
+    .faq-answer,.faq-q .faq-ic{transition:none}
+  }
 </style>
 
 <link rel="preload" as="image" href="<%= heroSlides[0] && heroSlides[0].img_hero ? cldOptimize(heroSlides[0].img_hero.indexOf('http')===0 ? heroSlides[0].img_hero : '/' + heroSlides[0].img_hero, {w:1600}) : '/assets/img/site-hero.jpg' %>" fetchpriority="high">
 </head>
-<body data-screen-label="Home">
+<body data-screen-label="Home" class="is-home">
 
 <!-- LOADER -->
 <div class="loader" id="loader" aria-hidden="true">
@@ -256,6 +284,29 @@
 </section>
 
 <!-- NEW LISTINGS — shows latest from both admin + agent -->
+<%
+  // A section with a heading, a promise and an empty rail reads as broken, so each
+  // category renders only when it actually has something. What is missing is
+  // collected here and offered as an enquiry instead, further down the page.
+  var isLandType = function(t) { return /plot|land|agricultur/i.test(t || ''); };
+  var isCommType = function(t) { return /commercial/i.test(t || ''); };
+  var countIn = function(fn) { return allListings.filter(fn).length; };
+
+  var catCounts = {
+    sale: countIn(function(p) { return p.listing === 'sale' && !isLandType(p.type) && !isCommType(p.type); }),
+    rent: countIn(function(p) { return p.listing === 'rent'; }),
+    commercial: countIn(function(p) { return isCommType(p.type); }),
+    land: countIn(function(p) { return isLandType(p.type); }),
+  };
+
+  var emptyCats = [];
+  if (!catCounts.sale) emptyCats.push({ label: 'homes for sale', q: 'sale' });
+  if (!catCounts.rent) emptyCats.push({ label: 'rentals', q: 'rent' });
+  if (!catCounts.commercial) emptyCats.push({ label: 'commercial space', q: 'commercial' });
+  if (!catCounts.land) emptyCats.push({ label: 'land & plots', q: 'land' });
+%>
+
+<% if (allListings.length) { %>
 <section class="sec-tight intro" data-screen-label="New listings">
   <div class="intro-head">
     <h2 class="fx">New <span class="it">listings.</span></h2>
@@ -282,7 +333,10 @@
   </div>
 </section>
 
+<% } %>
+
 <!-- FOR SALE: PREMIUM HOMES -->
+<% if (catCounts.sale) { %>
 <section class="sec-tight intro" data-screen-label="For sale">
   <div class="intro-head">
     <h2 class="fx">Homes <span class="it">for sale.</span></h2>
@@ -308,6 +362,9 @@
 </section>
 
 <!-- RENTALS -->
+<% } %>
+
+<% if (catCounts.rent) { %>
 <section class="sec-tight intro" data-screen-label="Rentals">
   <div class="intro-head">
     <h2 class="fx">Rentals, <span class="it">move-in ready.</span></h2>
@@ -331,7 +388,10 @@
   </div>
 </section>
 
+<% } %>
+
 <!-- COMMERCIAL -->
+<% if (catCounts.commercial) { %>
 <section class="sec-tight intro" data-screen-label="Commercial">
   <div class="intro-head">
     <h2 class="fx">Commercial <span class="it">spaces.</span></h2>
@@ -356,6 +416,9 @@
 </section>
 
 <!-- PLOTS & AGRICULTURE -->
+<% } %>
+
+<% if (catCounts.land) { %>
 <section class="sec-tight intro" data-screen-label="Land">
   <div class="intro-head">
     <h2 class="fx">Plots & <span class="it">agriculture.</span></h2>
@@ -378,6 +441,34 @@
     </a>
   </div>
 </section>
+
+<% } %>
+
+<!-- OFF-MARKET: shown only when a category above had nothing to display, so the
+     page answers the gap instead of leaving the visitor at a dead end. -->
+<% if (emptyCats.length) { %>
+<section class="sec-tight" data-screen-label="Off-market">
+  <div class="wrap">
+    <div class="offmarket">
+      <span class="kicker" style="color:var(--gold)"><span class="gold-line"></span>Not listed here</span>
+      <h2 class="offmarket-h">More than we <span class="it">publish.</span></h2>
+      <p class="offmarket-sub">
+        A good part of what we handle never reaches the website — owners who would rather
+        not advertise, and properties that sell before we get to photograph them. Tell us
+        what you are after and we will check what is open right now<% if (emptyCats.length <= 3) { %>,
+        including <%= emptyCats.map(function(c){ return c.label; }).join(emptyCats.length === 2 ? ' and ' : ', ').replace(/, ([^,]*)$/, ' and $1') %><% } %>.
+      </p>
+      <div class="offmarket-actions">
+        <a class="rma-btn-show offmarket-cta" href="#enquire">
+          Tell us what you need
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 5l7 7-7 7"/></svg>
+        </a>
+        <a class="rma-btn-show" href="/properties">Browse everything listed</a>
+      </div>
+    </div>
+  </div>
+</section>
+<% } %>
 
 <!-- BROWSE BY LOCATION (local SEO internal links) -->
 <section class="sec-tight intro" data-screen-label="Locations">
@@ -755,32 +846,32 @@
   <div class="wrap" style="max-width:860px;margin:0 auto">
 
     <div class="faq-item fx">
-      <h3 class="faq-q">What is the property price in Udupi?</h3>
+      <h3 class="faq-q"><span>What is the property price in Udupi?</span><span class="faq-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span></h3>
       <p class="faq-answer">Property prices in Udupi range from <strong>₹20–30 lakh</strong> for a residential plot in upcoming localities to <strong>₹1–5 crore</strong> for villas and independent houses in premium areas like Manipal, Kunjibettu and Ambalpady. 2BHK and 3BHK apartment prices typically range from <strong>₹40 lakh to ₹1.5 crore</strong>. Land prices per cent range from ₹1–3 lakh in suburban areas to ₹5–15 lakh for beach-facing or town-centre plots. <a href="/contact">Contact us</a> for current verified market rates.</p>
     </div>
 
     <div class="faq-item fx">
-      <h3 class="faq-q">Is Udupi a good place to invest in real estate?</h3>
+      <h3 class="faq-q"><span>Is Udupi a good place to invest in real estate?</span><span class="faq-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span></h3>
       <p class="faq-answer">Yes — Udupi is one of Karnataka's fastest-growing real-estate markets. Growth drivers include the <strong>Manipal educational corridor</strong> (steady rental demand), coastal tourism, the Udupi–Mangaluru highway, and strong NRI investment from the Gulf diaspora. Residential plots and villas have appreciated <strong>8–12% annually</strong> over the past decade. We have tracked this market for 15+ years and can guide you to the right investment.</p>
     </div>
 
     <div class="faq-item fx">
-      <h3 class="faq-q">Which areas in Udupi are best for buying a house?</h3>
+      <h3 class="faq-q"><span>Which areas in Udupi are best for buying a house?</span><span class="faq-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span></h3>
       <p class="faq-answer">The most sought-after localities for buying a house in Udupi are: <strong>Manipal</strong> (university rental income), <strong>Kunjibettu &amp; Udyavara</strong> (upmarket residential), <strong>Ambalpady &amp; Doddanagudde</strong> (new apartment hubs), <strong>Kaup &amp; Padubidri</strong> (beach lifestyle), and <strong>Malpe</strong> (coastal investment). Browse our <a href="/properties">verified listings</a> across all locations.</p>
     </div>
 
     <div class="faq-item fx">
-      <h3 class="faq-q">How do I buy a house in Udupi?</h3>
+      <h3 class="faq-q"><span>How do I buy a house in Udupi?</span><span class="faq-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span></h3>
       <p class="faq-answer">Buying a house in Udupi involves five steps: <strong>1.</strong> Set your budget and preferred area. <strong>2.</strong> Browse our title-verified listings and visit shortlisted properties. <strong>3.</strong> Our legal team conducts title verification and due diligence. <strong>4.</strong> We arrange a home loan through our 11 authorised banking partners at the best rates. <strong>5.</strong> We handle sale deed drafting and registration — fully end-to-end. <a href="/contact">Start here →</a></p>
     </div>
 
     <div class="faq-item fx">
-      <h3 class="faq-q">Does RichManAssets help with home loans in Udupi?</h3>
+      <h3 class="faq-q"><span>Does RichManAssets help with home loans in Udupi?</span><span class="faq-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span></h3>
       <p class="faq-answer">Yes. We are authorised channel partners for <strong>11 banks</strong> including SBI, HDFC, Bank of Baroda, Karnataka Bank, IDBI and Piramal Finance. We offer pre-approved offers, doorstep documentation and the best negotiated interest rates in Udupi and Mangaluru — at no cost to property buyers. <a href="/loans">Check your eligibility →</a></p>
     </div>
 
     <div class="faq-item fx">
-      <h3 class="faq-q">Can NRIs buy property in Udupi?</h3>
+      <h3 class="faq-q"><span>Can NRIs buy property in Udupi?</span><span class="faq-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span></h3>
       <p class="faq-answer">Yes. NRIs can purchase residential and commercial property in Udupi. RichManAssets handles the full process remotely — virtual tours, title verification, power of attorney, home loan processing and registration. Udupi is popular with NRIs from the Gulf, UK and US. <a href="/contact?service=nri">Contact our NRI desk →</a></p>
     </div>
 
@@ -804,10 +895,6 @@
 
 <%- include('partials/footer') %>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js" defer></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/ScrollTrigger.min.js" defer></script>
-<script src="https://unpkg.com/lenis@1.1.13/dist/lenis.min.js" defer></script>
 <script src="/assets/home.js" defer></script>
-<script src="/assets/motion.js" defer></script>
 </body>
 </html>

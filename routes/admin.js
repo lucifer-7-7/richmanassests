@@ -10,6 +10,7 @@ const { getAllOrders, initiateRefund } = require('../services/paymentService');
 const { getPromoBanner, updatePromoBanner, getUseDummyData, setUseDummyData, getHeroPropertyIds, setHeroPropertyIds } = require('../lib/settings');
 const { logSecurityEvent } = require('../lib/securityLog');
 const { authLimiter } = require('../middleware/rateLimiter');
+const { extractPropertyFromText, extractFromPhotos } = require('../lib/geminiExtract');
 
 // ── CSRF Protection: Verify Host Origin for all POST/PUT/DELETE requests ──
 router.use((req, res, next) => {
@@ -85,8 +86,7 @@ function getHash() {
 // ── LOGIN ────────────────────────────────────────────────────────
 router.get('/login', (req, res) => {
   if (req.session.admin) return res.redirect('/admin');
-  res.render('admin/login', { flash: req.session.flash || null });
-  delete req.session.flash;
+  res.render('admin/login', { flash: res.locals.flash });
 });
 router.post('/login', authLimiter, (req, res) => {
   const { password } = req.body;
@@ -222,11 +222,10 @@ router.get('/', requireAdmin, async (req, res) => {
     ];
 
     res.render('admin/dashboard', {
-      flash: req.session.flash || null,
+      flash: res.locals.flash,
       properties, enquiries, agentProps, agents, orders, logs, auditLogs, stats, analytics,
       promoBanner, useDummyData, heroIds, allPropsForHero,
     });
-    delete req.session.flash;
   } catch (err) {
     console.error('[admin/dashboard]', err.message);
     res.render('admin/dashboard', { flash: { type:'err', msg: err.message }, properties:[], enquiries:[], agentProps:[], agents:[], orders:[], logs:[], auditLogs:[], stats:{}, analytics:{ totalAll:0, today:0, week:0, month:0, devices:[], browsers:[], oses:[], countries:[], cities:[], topPages:[], topReferrers:[], trend:[], trendPeak:0 }, promoBanner:null, useDummyData:true, heroIds:[], allPropsForHero:[] });
@@ -277,8 +276,7 @@ router.get('/property/:id/edit', requireAdmin, async (req, res) => {
   const db = getDB();
   const { data: p } = await db.from('properties').select('*').eq('id', req.params.id).maybeSingle();
   if (!p) { req.session.flash = { type:'err', msg: 'Property not found.' }; return res.redirect('/admin'); }
-  res.render('admin/edit', { p, flash: req.session.flash || null });
-  delete req.session.flash;
+  res.render('admin/edit', { p, flash: res.locals.flash });
 });
 
 // ── SAVE EDIT ─────────────────────────────────────────────────────
@@ -342,6 +340,140 @@ router.post('/property/:id/edit', requireAdmin, upload.fields([
     return req.session.save(() => res.redirect('/admin'));
   } catch (e) { req.session.flash = { type:'err', msg: 'Error: ' + e.message }; }
   res.redirect('/admin/property/' + id + '/edit');
+});
+
+// ── QUICK ADD: SHOW FORM ──────────────────────────────────────────
+router.get('/quick-add', requireAdmin, (req, res) => {
+  res.render('admin/quick-add', { flash: res.locals.flash });
+});
+
+// ── QUICK ADD: EXTRACT FROM TEXT ──────────────────────────────────
+router.post('/quick-add/extract', requireAdmin, async (req, res) => {
+  const { text } = req.body;
+  if (!text || typeof text !== 'string') {
+    return res.status(400).json({ error: 'text required' });
+  }
+  try {
+    const extracted = await extractPropertyFromText(text);
+    res.json(extracted);
+  } catch (err) {
+    res.status(400).json({ error: err.message || 'Extraction failed' });
+  }
+});
+
+// ── QUICK ADD: SAVE PROPERTY ──────────────────────────────────────
+const MAX_QUICK_ADD_PHOTOS = 24;
+
+// Multer throws before the route body runs, and the default Express handler
+// answers with an HTML error page — which the fetch() on this page then tries to
+// parse as JSON. Catch it here so the admin gets a readable reason instead.
+function acceptPhotos(req, res, next) {
+  upload.array('gallery', MAX_QUICK_ADD_PHOTOS)(req, res, err => {
+    if (!err) return next();
+
+    const tooMany = err.code === 'LIMIT_UNEXPECTED_FILE' || err.code === 'LIMIT_FILE_COUNT';
+    const tooBig = err.code === 'LIMIT_FILE_SIZE';
+    console.error('[quick-add] upload rejected:', err.code || err.message);
+
+    return res.status(400).json({
+      error: tooMany
+        ? `Too many photos — ${MAX_QUICK_ADD_PHOTOS} max. Remove a few and save again.`
+        : tooBig
+          ? 'One of those photos is over 8 MB. Remove it or use a smaller version.'
+          : 'Could not read those photos. Try selecting them again.',
+    });
+  });
+}
+
+router.post('/quick-add', requireAdmin, acceptPhotos, async (req, res) => {
+  const db = getDB();
+  const body = req.body;
+  const files = req.files || [];
+
+  if (!body.name || !body.loc) {
+    return res.status(400).json({ error: 'Name and location are required.' });
+  }
+
+  // Slug from name, with a numeric suffix when that slug is already taken.
+  let propId = (body.name || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  if (!propId) propId = 'prop';
+  const { data: taken } = await db.from('properties').select('id').like('id', propId + '%');
+  const takenIds = new Set((taken || []).map(r => r.id));
+  if (takenIds.has(propId)) {
+    let n = 2;
+    while (takenIds.has(propId + '-' + n)) n++;
+    propId = propId + '-' + n;
+  }
+
+  // First photo doubles as hero + card; the rest fill the gallery.
+  let imgCard = null, imgHero = null, galleryUrls = null;
+  if (files.length) {
+    const urls = (await Promise.all(
+      files.map((f, i) => resolveImg(f, propId + '-' + i))
+    )).filter(Boolean);
+    if (urls.length) {
+      imgCard = imgHero = urls[0];
+      galleryUrls = JSON.stringify(urls);
+    }
+  }
+
+  try {
+    const { error } = await db.from('properties').insert({
+      id: propId,
+      name: body.name,
+      loc: body.loc,
+      area: body.area || '',
+      type: body.type || 'House', // column is NOT NULL; admin can correct it on the edit page
+      listing: body.listing || 'sale',
+      price: body.price || 'Price on request', // column is NOT NULL
+      price_val: parseFloat(body.price_val) || 0,
+      price_note: body.price_note || null,
+      beds: body.beds || null,
+      baths: body.baths || null,
+      sqft: body.sqft || null,
+      subtype: body.subtype || null,
+      featured: false,
+      has_img: !!(imgCard || imgHero),
+      img_card: imgCard,
+      img_hero: imgHero,
+      gallery: galleryUrls,
+      amenities: body.amenities || null,
+      setting_body: body.setting_body || null,
+      sort_order: 99,
+      active: true,
+      is_dummy: false,
+      video_on_request: body.video_on_request === 'on',
+    });
+
+    if (error) throw new Error(error.message);
+    return res.json({ ok: true, id: propId });
+  } catch (err) {
+    console.error('[quick-add] save failed:', err.message);
+    const missingCol = /video_on_request/.test(err.message);
+    return res.status(500).json({
+      error: missingCol
+        ? 'Database is missing the video_on_request column — run migration 009 (see MIGRATIONS.md).'
+        : 'Could not save: ' + err.message,
+    });
+  }
+});
+
+// ── QUICK ADD: READ PHOTOS ────────────────────────────────────────
+// Reads only what is visible in the uploaded photos — no floor plans, no
+// paperwork, no guessing at price. Reuses acceptPhotos so multer failures come
+// back as JSON instead of an HTML error page.
+router.post('/quick-add/analyze-photos', requireAdmin, acceptPhotos, async (req, res) => {
+  const files = req.files || [];
+  if (!files.length) {
+    return res.status(400).json({ error: 'Add some photos first.' });
+  }
+  try {
+    const result = await extractFromPhotos(files);
+    return res.json(result);
+  } catch (err) {
+    console.error('[quick-add] photo analysis failed:', err.message);
+    return res.status(500).json({ error: err.message });
+  }
 });
 
 // ── TOGGLE ACTIVE ─────────────────────────────────────────────────
@@ -453,8 +585,7 @@ router.post('/agents/:id/delete', requireAdmin, async (req, res) => {
 router.get('/payments', requireAdmin, async (req, res) => {
   try {
     const orders = await getAllOrders(200);
-    res.render('admin/payments', { title: 'Payments | Admin', flash: req.session.flash || null, orders });
-    delete req.session.flash;
+    res.render('admin/payments', { title: 'Payments | Admin', flash: res.locals.flash, orders });
   } catch (err) {
     res.render('admin/payments', { title: 'Payments | Admin', flash: { type:'err', msg: err.message }, orders: [] });
   }
@@ -531,10 +662,9 @@ router.get('/analytics/agents', requireAdmin, async (req, res) => {
     const analytics = await analyticsSvc.getAgentAnalytics();
     res.render('admin/analytics-agents', {
       title: 'Agent Analytics | Admin',
-      flash: req.session.flash || null,
+      flash: res.locals.flash,
       analytics,
     });
-    delete req.session.flash;
   } catch (err) {
     console.error('[GET /admin/analytics/agents]', err.message);
     res.status(500).send('Error loading Agent Analytics');
@@ -546,10 +676,9 @@ router.get('/analytics/enquiries', requireAdmin, async (req, res) => {
     const analytics = await analyticsSvc.getEnquiryAnalytics();
     res.render('admin/analytics-enquiries', {
       title: 'Enquiry Analytics | Admin',
-      flash: req.session.flash || null,
+      flash: res.locals.flash,
       analytics,
     });
-    delete req.session.flash;
   } catch (err) {
     console.error('[GET /admin/analytics/enquiries]', err.message);
     res.status(500).send('Error loading Enquiry Analytics');
@@ -561,10 +690,9 @@ router.get('/analytics/payments', requireAdmin, async (req, res) => {
     const analytics = await analyticsSvc.getPaymentAnalytics();
     res.render('admin/analytics-payments', {
       title: 'Payment Analytics & Reconciliation | Admin',
-      flash: req.session.flash || null,
+      flash: res.locals.flash,
       analytics,
     });
-    delete req.session.flash;
   } catch (err) {
     console.error('[GET /admin/analytics/payments]', err.message);
     res.status(500).send('Error loading Payment Analytics');
@@ -658,10 +786,9 @@ router.get('/agents/:id', requireAdmin, async (req, res) => {
     }
     res.render('admin/agent-detail', {
       title: `Agent: ${auditData.agent.name} | Admin`,
-      flash: req.session.flash || null,
+      flash: res.locals.flash,
       auditData,
     });
-    delete req.session.flash;
   } catch (err) {
     console.error('[GET /admin/agents/:id Error]:', err.message);
     res.status(500).send('Error loading Agent profile & audit details.');

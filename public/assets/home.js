@@ -16,17 +16,8 @@
   else window.addEventListener('load', function () { setTimeout(hideLoader, 500); });
   setTimeout(hideLoader, 1800);
 
-  /* ---- LENIS smooth scroll ---- */
-  function initLenis() {
-    if (reduce || typeof Lenis === 'undefined') return;
-    var lenis = new Lenis({ lerp: 0.1, wheelMultiplier: 1, smoothWheel: true });
-    if (window.gsap && window.ScrollTrigger) {
-      lenis.on('scroll', ScrollTrigger.update);
-      gsap.ticker.add(function (t) { lenis.raf(t * 1000); });
-      gsap.ticker.lagSmoothing(0);
-    } else {
-      (function raf(t) { lenis.raf(t); requestAnimationFrame(raf); })(0);
-    }
+  /* ---- ANCHOR SCROLL (native smooth scroll, no external lib) ---- */
+  function initAnchorScroll() {
     document.querySelectorAll('a[href^="#"]').forEach(function (a) {
       a.addEventListener('click', function (e) {
         var id = a.getAttribute('href');
@@ -34,10 +25,10 @@
         var el = document.querySelector(id);
         if (!el) return;
         e.preventDefault();
-        lenis.scrollTo(el, { offset: -40 });
+        var y = el.getBoundingClientRect().top + window.scrollY - 40;
+        window.scrollTo({ top: y, behavior: reduce ? 'auto' : 'smooth' });
       });
     });
-    window.__lenis = lenis;
   }
 
   /* ---- HERO CAROUSEL ---- */
@@ -131,7 +122,6 @@
         });
 
         if (outer) outer.scrollLeft = 0;
-        if (window.ScrollTrigger) ScrollTrigger.refresh();
       });
     }
 
@@ -195,6 +185,33 @@
     calculate();
   }
 
+  /* ---- FAQ ACCORDION ---- */
+  function initFaq() {
+    var items = document.querySelectorAll('.faq-item');
+    if (!items.length) return;
+    items.forEach(function (item, i) {
+      var q = item.querySelector('.faq-q');
+      var a = item.querySelector('.faq-answer');
+      if (!q || !a) return;
+      var id = 'faq-a-' + i;
+      a.id = id;
+      q.setAttribute('role', 'button');
+      q.setAttribute('tabindex', '0');
+      q.setAttribute('aria-expanded', i === 0 ? 'true' : 'false');
+      q.setAttribute('aria-controls', id);
+      if (i !== 0) item.classList.add('is-collapsed');
+      function toggle() {
+        var open = !item.classList.contains('is-collapsed');
+        item.classList.toggle('is-collapsed', open);
+        q.setAttribute('aria-expanded', String(!open));
+      }
+      q.addEventListener('click', toggle);
+      q.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); }
+      });
+    });
+  }
+
   function init() {
     initHero();
     initSearch();
@@ -202,14 +219,14 @@
     initForm();
     initTabs();
     initHomeEmi();
-    initLenis();
+    initAnchorScroll();
+    initFaq();
     // drag-scroll for themed property strips + interior
     initDragScroll('saleOuter');
     initDragScroll('rentOuter');
     initDragScroll('commercialOuter');
     initDragScroll('landOuter');
     initDragScroll('interiorOuter');
-    if (window.ScrollTrigger) ScrollTrigger.refresh();
   }
 
   if (document.readyState !== 'loading') init();

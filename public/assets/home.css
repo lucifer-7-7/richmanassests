@@ -118,6 +118,7 @@ html.loading,html.loading body{overflow:hidden}
   text-transform:uppercase;color:rgba(247,244,237,.82);
   text-shadow:0 1px 12px rgba(10,9,6,.4);
 }
+.hero-eyebrow .ln{width:24px;height:1px;background:var(--gold);flex:none}
 .hero-name{
   font-weight:400;letter-spacing:-.028em;line-height:.98;
   font-size:clamp(38px,6vw,88px);
@@ -145,12 +146,16 @@ html.loading,html.loading body{overflow:hidden}
 .hero-price small{font-family:var(--f-sans);font-size:12px;font-weight:400;color:rgba(247,244,237,.58);letter-spacing:0}
 .hero-view{
   display:inline-flex;align-items:center;gap:10px;
-  font-family:var(--f-mono);font-size:11px;letter-spacing:.16em;text-transform:uppercase;
-  color:var(--paper);padding-bottom:4px;
-  border-bottom:1px solid rgba(247,244,237,.34);
-  transition:border-color .28s var(--ease),color .28s var(--ease);
+  font-family:var(--f-mono);font-size:11px;letter-spacing:.14em;text-transform:uppercase;
+  color:var(--ink);background:var(--gold);
+  padding:13px 22px;border-radius:var(--r-pill);
+  transition:background .28s var(--ease),transform .28s var(--ease);
 }
 .hero-view .arr{transition:transform .28s var(--ease)}
+@media(hover:hover) and (pointer:fine){
+  .hero-view:hover{background:var(--paper);transform:translateY(-2px)}
+  .hero-view:hover .arr{transform:translateX(4px)}
+}
 @media(max-width:720px){
   .hero-ui-in{flex-direction:column;align-items:flex-start}
   .hero-meta{max-width:100%}
@@ -547,8 +552,6 @@ html.loading,html.loading body{overflow:hidden}
    devices can't trigger/stick these states
    ════════════════════════════════════════════ */
 @media (hover:hover) and (pointer:fine){
-  .hero-view:hover{border-color:var(--gold);color:var(--gold)}
-  .hero-view:hover .arr{transform:translateX(5px)}
   .cat:hover img{transform:scale(1.07)}
   .cat:hover .cat-arr{background:var(--gold);color:var(--ink)}
   .feat-grid .plist:hover{transform:translateY(-5px);box-shadow:0 16px 36px -8px rgba(10,9,6,0.1)}
@@ -750,22 +753,27 @@ html.loading,html.loading body{overflow:hidden}
   transition: transform .6s var(--ease);
 }
 .int-card .body {
-  padding: 20px;
+  padding: 16px;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
   flex: 1;
 }
 .int-card h3 {
   font-family: var(--f-display);
-  font-size: 20px;
+  font-size: 17px;
   font-weight: 500;
-  line-height: 1.1;
+  line-height: 1.12;
 }
 .int-card p {
-  font-size: 13.5px;
+  font-size: 12.5px;
   color: var(--ink-3);
-  line-height: 1.6;
+  line-height: 1.55;
+}
+@media (min-width: 640px) {
+  .int-card .body { padding: 20px; gap: 10px; }
+  .int-card h3 { font-size: 20px; line-height: 1.1; }
+  .int-card p { font-size: 13.5px; line-height: 1.6; }
 }
 .int-card .features {
   display: flex;
@@ -815,7 +823,7 @@ html.loading,html.loading body{overflow:hidden}
 .rma-scroll-row::after { content: ""; flex: 0 0 4px; }
 .rma-scroll-row > .plist,
 .rma-scroll-row > .int-card {
-  width: min(78vw, 340px); flex: none;
+  width: min(72vw, 280px); flex: none;
 }
 @media (min-width: 640px) {
   .rma-scroll-row > .plist,
@@ -857,6 +865,19 @@ html.loading,html.loading body{overflow:hidden}
 }
 .loc-chip.alt{background:var(--paper-2);color:var(--accent)}
 
+@media (max-width: 640px) {
+  .loc-links{
+    flex-wrap:nowrap;overflow-x:auto;scroll-snap-type:x proximity;
+    gap:8px;margin:0 -20px;padding:2px 20px 6px;
+    -webkit-overflow-scrolling:touch;scrollbar-width:none;
+  }
+  .loc-links::-webkit-scrollbar{display:none}
+  .loc-chip{
+    flex:none;scroll-snap-align:start;
+    padding:9px 15px;font-size:12.5px;white-space:nowrap;
+  }
+}
+
 /* Mobile-First Hero Fixes */
 @media (max-width: 760px) {
   .hero {
@@ -888,3 +909,51 @@ html.loading,html.loading body{overflow:hidden}
   }
 }
 
+
+/* ── OFF-MARKET BLOCK ──────────────────────────────────────────────
+   Stands in for category rails that had nothing to show. Quiet by
+   design: it is a redirect, not a pitch, so it must not out-shout the
+   real listings above it. */
+.offmarket {
+  background: var(--paper-2);
+  border: 1px solid var(--line-soft);
+  border-radius: 20px;
+  padding: clamp(28px, 5vw, 52px);
+  text-align: center;
+}
+.offmarket-h {
+  font-size: clamp(26px, 4.4vw, 40px);
+  letter-spacing: -.02em;
+  line-height: 1.12;
+  margin: 14px 0 0;
+}
+.offmarket-sub {
+  max-width: 54ch;
+  margin: 14px auto 0;
+  color: var(--ink-3);
+  font-size: 15px;
+  line-height: 1.65;
+}
+.offmarket-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+  margin-top: 28px;
+}
+/* Filled pill marks the primary path; the outline beside it stays secondary. */
+.offmarket-cta {
+  background: var(--ink);
+  color: var(--paper);
+}
+/* Hover only where a real cursor exists — on touch this fires on tap. */
+@media (hover: hover) and (pointer: fine) {
+  .offmarket-cta:hover { background: var(--ink-2); color: var(--paper); }
+}
+.offmarket-cta:active { transform: scale(.97); }
+.offmarket-actions .rma-btn-show { transition: background .25s var(--ease), color .25s var(--ease), transform .16s var(--ease); }
+.offmarket-actions .rma-btn-show:active { transform: scale(.97); }
+@media (max-width: 560px) {
+  .offmarket-actions { flex-direction: column; }
+  .offmarket-actions .rma-btn-show { width: 100%; justify-content: center; }
+}

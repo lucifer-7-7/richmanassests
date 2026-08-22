@@ -80,13 +80,13 @@ body{font-family:'Inter','Plus Jakarta Sans',system-ui,sans-serif;background:var
   padding:20px 14px;display:flex;flex-direction:column;gap:5px;
   position:sticky;top:64px;height:calc(100svh - 64px);overflow-y:auto;
 }
-.sidebar button{
+.sidebar button,.sidebar a.nav-link{
   display:flex;align-items:center;gap:11px;
   padding:11px 16px;border-radius:var(--r-pill);
   font-size:13.5px;font-weight:600;color:var(--ink-2);text-decoration:none;
   transition:all .18s cubic-bezier(0.16, 1, 0.3, 1);background:none;border:0;cursor:pointer;width:100%;text-align:left;
 }
-.sidebar button:hover{background:var(--surface2);color:var(--ink)}
+.sidebar button:hover,.sidebar a.nav-link:hover{background:var(--surface2);color:var(--ink)}
 .sidebar button.active{background:var(--ink);color:#FFFFFF;font-weight:700;}
 .sidebar .icon{width:18px;height:18px;flex:none;opacity:.6}
 .sidebar button.active .icon{opacity:1;color:#FFFFFF}
@@ -326,6 +326,10 @@ input[type=file]::-webkit-file-upload-button:hover { background: var(--accent-ho
       <svg class="icon" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M10 3a1 1 0 011 1v5h5a1 1 0 110 2h-5v5a1 1 0 11-2 0v-5H4a1 1 0 110-2h5V4a1 1 0 011-1z" clip-rule="evenodd"/></svg>
       Add property
     </button>
+    <a href="/admin/quick-add" class="nav-link">
+      <svg class="icon" viewBox="0 0 20 20" fill="currentColor"><path d="M5.5 13a3.5 3.5 0 01-.369-6.98 4 4 0 117.753-1.3A4.5 4.5 0 1113.5 13H11V9.413l1.293 1.293a1 1 0 001.414-1.414l-3-3a1 1 0 00-1.414 0l-3 3a1 1 0 001.414 1.414L9 9.414V13H5.5z"/></svg>
+      Quick Add
+    </a>
     <button data-panel="enquiries" id="sb-enquiries">
       <svg class="icon" viewBox="0 0 20 20" fill="currentColor"><path d="M2.003 5.884L10 9.882l7.997-3.998A2 2 0 0016 4H4a2 2 0 00-1.997 1.884z"/><path d="M18 8.118l-8 4-8-4V14a2 2 0 002 2h12a2 2 0 002-2V8.118z"/></svg>
       Enquiries

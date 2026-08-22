@@ -50,6 +50,24 @@
 .phero .pprice { font-family: var(--f-display); font-weight: 600; font-size: clamp(24px, 5.5vw, 32px); color: #FFFFFF; }
 .phero .pprice small { font-family: var(--f-sans); font-size: 13px; font-weight: 400; opacity: .85; }
 
+/* ── VIDEO ON REQUEST NOTE (all breakpoints) ── */
+.video-req-note {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 16px 20px 0;
+  padding: 12px 14px;
+  background: var(--paper-2);
+  border: 1px solid var(--line-soft);
+  border-radius: 12px;
+  font-size: 13.5px;
+  color: var(--ink);
+}
+.video-req-note svg { flex: 0 0 auto; color: var(--gold-deep); }
+@media (min-width: 860px) {
+  .video-req-note { max-width: 1240px; margin: 20px auto 0; padding: 14px 18px; }
+}
+
 /* ── DESKTOP MOSAIC GALLERY (860px+) ── */
 .dt-gallery-sec { display: none; }
 @media (min-width: 860px) {

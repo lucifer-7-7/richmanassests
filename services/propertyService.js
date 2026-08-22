@@ -42,6 +42,53 @@ function isLandOrPlot(type) {
 }
 
 /**
+ * Assemble the story paragraph from fields the listing actually stores, so a
+ * listing with no hand-written copy still reads as prose instead of a blank gap.
+ * Every clause here is traceable to a stored value: nothing is inferred, and a
+ * field that is missing is simply left out rather than guessed at.
+ */
+function buildStoryBody(p, listLabel, bedsPart) {
+  const val = v => (v === null || v === undefined) ? '' : String(v).trim();
+
+  // Sentence 1 — what it is and where.
+  const where = [val(p.area), val(p.loc)].filter(Boolean).join(', ');
+  const opening = [
+    `This ${bedsPart}${val(p.type) || 'property'}`.replace(/\s+/g, ' ').trim(),
+    where ? `in ${where}` : '',
+    `is listed ${listLabel.toLowerCase()}`,
+  ].filter(Boolean).join(' ') + '.';
+
+  // Sentence 2 — the measurable specs, only those present.
+  const specs = [];
+  const sqft = val(p.sqft);
+  const baths = val(p.baths);
+  if (sqft) specs.push(/sq|sqft|ft|acre|cent|guntha/i.test(sqft) ? sqft : `${sqft} sqft`);
+  if (baths && !isLandOrPlot(p.type)) {
+    specs.push(/bath/i.test(baths) ? baths : `${baths} bathroom${baths === '1' ? '' : 's'}`);
+  }
+  const specLine = specs.length ? `It measures ${specs.join(' with ')}.` : '';
+
+  // Sentence 3 — the headline features, capped so this stays a paragraph.
+  const amenities = val(p.amenities)
+    .split(/\||·|\n/).map(a => a.trim()).filter(Boolean);
+  let featureLine = '';
+  if (amenities.length) {
+    const shown = amenities.slice(0, 4).map(a => a.charAt(0).toLowerCase() + a.slice(1));
+    const list = shown.length > 1
+      ? shown.slice(0, -1).join(', ') + ' and ' + shown[shown.length - 1]
+      : shown[0];
+    featureLine = `Features include ${list}.`;
+  }
+
+  const first = [opening, specLine, featureLine].filter(Boolean).join(' ');
+
+  // The setting note is its own paragraph — it describes surroundings, not the unit.
+  const setting = val(p.setting_body);
+
+  return [first, setting].filter(Boolean).join('\n\n');
+}
+
+/**
  * Compute default property-page section titles/copy from real listing fields,
  * for use wherever a field is left blank (agent forms and the public page).
  * Returns only the fields it has a sensible default for.
@@ -49,10 +96,19 @@ function isLandOrPlot(type) {
 function getEditorialDefaults(p) {
   const land = isLandOrPlot(p.type);
   const listLabel = p.listing === 'rent' ? 'for Rent' : p.listing === 'lease' ? 'for Lease' : 'for Sale';
-  const bedsPart = (!land && p.beds && p.beds !== '—' && p.beds !== 'N/A' && !/bhk|bed/i.test(p.beds)) ? `${p.beds}-Bedroom ` : '';
+  // "3 BHK" is already a complete spec, so keep it as-is; a bare number gets the
+  // "-Bedroom" suffix. Dropping BHK values entirely left headings like "A Apartment".
+  let bedsPart = '';
+  if (!land && p.beds && p.beds !== '—' && p.beds !== 'N/A') {
+    bedsPart = /bhk|bed/i.test(p.beds) ? `${String(p.beds).trim()} ` : `${p.beds}-Bedroom `;
+  }
+  const heading = `${bedsPart}${p.type}`;
+  // "An Apartment", "A Villa" — the article has to follow the word that lands next.
+  const article = /^[aeiou]/i.test(heading) ? 'An' : 'A';
   return {
     story_kicker:      (p.type && p.loc) ? `${p.type} ${listLabel} in ${p.loc}` : '',
-    story_heading:     (p.type && p.loc) ? `A ${bedsPart}${p.type} in ${p.loc}.` : '',
+    story_heading:     (p.type && p.loc) ? `${article} ${heading} in ${p.loc}.` : '',
+    story_body:        buildStoryBody(p, listLabel, bedsPart),
     amenities_kicker:  "What's here",
     amenities_heading: 'The essentials',
     setting_kicker:    p.setting_heading ? 'The setting' : 'Good to know',
@@ -203,12 +259,9 @@ async function updateDraft(propId, agentId, body, { img_card, img_hero, gallery 
     throw new Error('Only draft listings can be edited here. Use "Manage Listing" for published listings.');
   }
 
-  // Merge gallery: remove requested indices, then append new images
-  let currentGallery = [];
-  try { currentGallery = JSON.parse(existing.gallery || '[]'); } catch (_) {}
-  const removeIdxs = [].concat(body.gallery_remove || []).map(Number);
-  currentGallery = currentGallery.filter((_, i) => !removeIdxs.includes(i));
-  if (gallery?.length) currentGallery = currentGallery.concat(gallery.filter(Boolean));
+  // `gallery` here is the final, already-resolved photo list (order/remove/hero/card
+  // tokens are reconciled in the route handler, mirroring admin's edit flow).
+  const currentGallery = Array.isArray(gallery) ? gallery.filter(Boolean) : [];
 
   const result = await db.from('agent_properties').update({
     name:        body.name.trim(),
@@ -488,12 +541,9 @@ async function updatePublishedListing(propId, agentId, body, { img_card, img_her
     throw new Error('Only published or expired listings can be updated here.');
   }
 
-  // Merge gallery
-  let currentGallery = [];
-  try { currentGallery = JSON.parse(existing.gallery || '[]'); } catch (_) {}
-  const removeIdxs = [].concat(body.gallery_remove || []).map(Number);
-  currentGallery = currentGallery.filter((_, i) => !removeIdxs.includes(i));
-  if (gallery?.length) currentGallery = currentGallery.concat(gallery.filter(Boolean));
+  // `gallery` is the final, already-resolved photo list (route handler reconciles
+  // order/remove/hero/card tokens, mirroring admin's edit flow).
+  const currentGallery = Array.isArray(gallery) ? gallery.filter(Boolean) : [];
 
   const result = await db.from('agent_properties').update({
     // Editable post-publish: description, amenities, price_note, images, beds/baths/sqft
