@@ -115,16 +115,22 @@
     border-bottom:1px solid var(--line);
   }
   .faq-item:last-child{border-bottom:0}
+  .faq-q-h{margin:0;font-weight:400}
   .faq-q{
     display:flex;align-items:center;justify-content:space-between;gap:20px;
+    width:100%;
     font-family:var(--f-display);
     font-size:clamp(17px,2vw,21px);
     font-weight:400;
     line-height:1.25;
     color:var(--ink);
+    background:none;
+    border:0;
     padding:22px 0;
+    margin:0;
     cursor:pointer;
     user-select:none;
+    text-align:left;
     transition:color .2s var(--ease);
   }
   .faq-q:hover{color:var(--accent)}
@@ -757,21 +763,21 @@
             <span style="font-family:var(--f-mono);text-transform:uppercase;letter-spacing:.1em;color: black;">Loan Amount</span>
             <span style="font-weight:600;font-size:16px" id="slideAmtVal">₹50 L</span>
           </div>
-          <input type="range" id="slideAmount" min="500000" max="50000000" step="500000" value="5000000" style="width:100%;height:3px;background:rgba(0, 0, 0, 0.2);border-radius:2px;outline:none;-webkit-appearance:none;appearance:none">
+          <input type="range" id="slideAmount" aria-label="Loan amount" min="500000" max="50000000" step="500000" value="5000000" style="width:100%;height:3px;background:rgba(0, 0, 0, 0.2);border-radius:2px;outline:none;-webkit-appearance:none;appearance:none">
         </div>
         <div class="emi-ctrl" style="margin-bottom:18px">
           <div class="top" style="display:flex;justify-content:space-between;color:rgba(0, 0, 0, 0.88);font-size:12px;margin-bottom:6px">
             <span style="font-family:var(--f-mono);text-transform:uppercase;letter-spacing:.1em;color: black">Tenure</span>
             <span style="font-weight:600;font-size:16px" id="slideTenureVal">20 Years</span>
           </div>
-          <input type="range" id="slideTenure" min="5" max="30" step="1" value="20" style="width:100%;height:3px;background:rgba(0, 0, 0, 0.2);border-radius:2px;outline:none;-webkit-appearance:none;appearance:none">
+          <input type="range" id="slideTenure" aria-label="Loan tenure in years" min="5" max="30" step="1" value="20" style="width:100%;height:3px;background:rgba(0, 0, 0, 0.2);border-radius:2px;outline:none;-webkit-appearance:none;appearance:none">
         </div>
         <div class="emi-ctrl" style="margin-bottom:24px">
           <div class="top" style="display:flex;justify-content:space-between;color:rgba(4, 4, 4, 0.88);font-size:12px;margin-bottom:6px">
             <span style="font-family:var(--f-mono);text-transform:uppercase;letter-spacing:.1em;color: black">Interest Rate</span>
             <span style="font-weight:600;font-size:16px" id="slideRateVal">8.5% p.a.</span>
           </div>
-          <input type="range" id="slideRate" min="7" max="15" step="0.1" value="8.5" style="width:100%;height:3px;background:rgba(0, 0, 0, 0.2);border-radius:2px;outline:none;-webkit-appearance:none;appearance:none">
+          <input type="range" id="slideRate" aria-label="Interest rate percent" min="7" max="15" step="0.1" value="8.5" style="width:100%;height:3px;background:rgba(0, 0, 0, 0.2);border-radius:2px;outline:none;-webkit-appearance:none;appearance:none">
         </div>
       </div>
       
@@ -846,32 +852,32 @@
   <div class="wrap" style="max-width:860px;margin:0 auto">
 
     <div class="faq-item fx">
-      <h3 class="faq-q"><span>What is the property price in Udupi?</span><span class="faq-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span></h3>
+      <h3 class="faq-q-h"><button type="button" class="faq-q"><span>What is the property price in Udupi?</span><span class="faq-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span></button></h3>
       <p class="faq-answer">Property prices in Udupi range from <strong>₹20–30 lakh</strong> for a residential plot in upcoming localities to <strong>₹1–5 crore</strong> for villas and independent houses in premium areas like Manipal, Kunjibettu and Ambalpady. 2BHK and 3BHK apartment prices typically range from <strong>₹40 lakh to ₹1.5 crore</strong>. Land prices per cent range from ₹1–3 lakh in suburban areas to ₹5–15 lakh for beach-facing or town-centre plots. <a href="/contact">Contact us</a> for current verified market rates.</p>
     </div>
 
     <div class="faq-item fx">
-      <h3 class="faq-q"><span>Is Udupi a good place to invest in real estate?</span><span class="faq-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span></h3>
+      <h3 class="faq-q-h"><button type="button" class="faq-q"><span>Is Udupi a good place to invest in real estate?</span><span class="faq-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span></button></h3>
       <p class="faq-answer">Yes — Udupi is one of Karnataka's fastest-growing real-estate markets. Growth drivers include the <strong>Manipal educational corridor</strong> (steady rental demand), coastal tourism, the Udupi–Mangaluru highway, and strong NRI investment from the Gulf diaspora. Residential plots and villas have appreciated <strong>8–12% annually</strong> over the past decade. We have tracked this market for 15+ years and can guide you to the right investment.</p>
     </div>
 
     <div class="faq-item fx">
-      <h3 class="faq-q"><span>Which areas in Udupi are best for buying a house?</span><span class="faq-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span></h3>
+      <h3 class="faq-q-h"><button type="button" class="faq-q"><span>Which areas in Udupi are best for buying a house?</span><span class="faq-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span></button></h3>
       <p class="faq-answer">The most sought-after localities for buying a house in Udupi are: <strong>Manipal</strong> (university rental income), <strong>Kunjibettu &amp; Udyavara</strong> (upmarket residential), <strong>Ambalpady &amp; Doddanagudde</strong> (new apartment hubs), <strong>Kaup &amp; Padubidri</strong> (beach lifestyle), and <strong>Malpe</strong> (coastal investment). Browse our <a href="/properties">verified listings</a> across all locations.</p>
     </div>
 
     <div class="faq-item fx">
-      <h3 class="faq-q"><span>How do I buy a house in Udupi?</span><span class="faq-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span></h3>
+      <h3 class="faq-q-h"><button type="button" class="faq-q"><span>How do I buy a house in Udupi?</span><span class="faq-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span></button></h3>
       <p class="faq-answer">Buying a house in Udupi involves five steps: <strong>1.</strong> Set your budget and preferred area. <strong>2.</strong> Browse our title-verified listings and visit shortlisted properties. <strong>3.</strong> Our legal team conducts title verification and due diligence. <strong>4.</strong> We arrange a home loan through our 11 authorised banking partners at the best rates. <strong>5.</strong> We handle sale deed drafting and registration — fully end-to-end. <a href="/contact">Start here →</a></p>
     </div>
 
     <div class="faq-item fx">
-      <h3 class="faq-q"><span>Does RichManAssets help with home loans in Udupi?</span><span class="faq-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span></h3>
+      <h3 class="faq-q-h"><button type="button" class="faq-q"><span>Does RichManAssets help with home loans in Udupi?</span><span class="faq-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span></button></h3>
       <p class="faq-answer">Yes. We are authorised channel partners for <strong>11 banks</strong> including SBI, HDFC, Bank of Baroda, Karnataka Bank, IDBI and Piramal Finance. We offer pre-approved offers, doorstep documentation and the best negotiated interest rates in Udupi and Mangaluru — at no cost to property buyers. <a href="/loans">Check your eligibility →</a></p>
     </div>
 
     <div class="faq-item fx">
-      <h3 class="faq-q"><span>Can NRIs buy property in Udupi?</span><span class="faq-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span></h3>
+      <h3 class="faq-q-h"><button type="button" class="faq-q"><span>Can NRIs buy property in Udupi?</span><span class="faq-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg></span></button></h3>
       <p class="faq-answer">Yes. NRIs can purchase residential and commercial property in Udupi. RichManAssets handles the full process remotely — virtual tours, title verification, power of attorney, home loan processing and registration. Udupi is popular with NRIs from the Gulf, UK and US. <a href="/contact?service=nri">Contact our NRI desk →</a></p>
     </div>
 

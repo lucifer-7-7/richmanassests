@@ -195,8 +195,6 @@
       if (!q || !a) return;
       var id = 'faq-a-' + i;
       a.id = id;
-      q.setAttribute('role', 'button');
-      q.setAttribute('tabindex', '0');
       q.setAttribute('aria-expanded', i === 0 ? 'true' : 'false');
       q.setAttribute('aria-controls', id);
       if (i !== 0) item.classList.add('is-collapsed');
