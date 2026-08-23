@@ -163,7 +163,7 @@
   }
 </style>
 
-<link rel="preload" as="image" href="<%= heroSlides[0] && heroSlides[0].img_hero ? cldOptimize(heroSlides[0].img_hero.indexOf('http')===0 ? heroSlides[0].img_hero : '/' + heroSlides[0].img_hero, {w:1600}) : '/assets/img/site-hero.jpg' %>" fetchpriority="high">
+<link rel="preload" as="image" href="<%= heroSlides[0] && heroSlides[0].img_hero ? cldOptimize(heroSlides[0].img_hero.indexOf('http')===0 ? heroSlides[0].img_hero : '/' + heroSlides[0].img_hero, {w:1600}) : staticImg('site-hero', {w:1600}) %>" fetchpriority="high">
 </head>
 <body data-screen-label="Home" class="is-home">
 
@@ -274,7 +274,7 @@
     <div class="cats" id="catGrid">
       <% categories.forEach(function(c) { %>
       <a class="cat fx" href="<%= c.href || ('/properties?' + c.q) %>">
-        <img src="/assets/img/<%= c.img %>.jpg" alt="<%= c.title %>" loading="lazy">
+        <img src="<%= staticImg(c.img, {w:400}) %>" alt="<%= c.title %>" loading="lazy">
         <span class="cat-arr"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7M9 7h8v8"/></svg></span>
         <span class="cat-txt"><h3><%= c.title %></h3><span class="n"><%= c.note %></span></span>
       </a>
@@ -523,7 +523,7 @@
   <div class="rma-scroll-outer" id="interiorOuter">
     <div class="rma-scroll-row interior-gallery" id="interiorGrid">
       <div class="int-card fx" data-type="home">
-        <div class="media"><img src="/assets/img/mermaid-card.jpg" alt="Luxury Living Room Design" loading="lazy"></div>
+        <div class="media"><img src="<%= staticImg('mermaid-card', {w:600}) %>" alt="Luxury Living Room Design" loading="lazy"></div>
         <div class="body">
           <h3>Bespoke Living Rooms</h3>
           <p>Premium customized furniture, accent wall paneling, modular layouts, and modern automated lighting systems.</p>
@@ -532,7 +532,7 @@
         </div>
       </div>
       <div class="int-card fx" data-type="home">
-        <div class="media"><img src="/assets/img/tara-card.jpg" alt="Modern Kitchen Design" loading="lazy"></div>
+        <div class="media"><img src="<%= staticImg('tara-card', {w:600}) %>" alt="Modern Kitchen Design" loading="lazy"></div>
         <div class="body">
           <h3>Italian Modular Kitchens</h3>
           <p>Sleek handleless designs, soft-close hardware, quartz countertops, and built-in appliances packages.</p>
@@ -541,7 +541,7 @@
         </div>
       </div>
       <div class="int-card fx" data-type="home">
-        <div class="media"><img src="/assets/img/sereno-hero.jpg" alt="Luxury Wardrobe Design" loading="lazy"></div>
+        <div class="media"><img src="<%= staticImg('sereno-hero', {w:600}) %>" alt="Luxury Wardrobe Design" loading="lazy"></div>
         <div class="body">
           <h3>Premium Bed & Wardrobes</h3>
           <p>Floor-to-ceiling sliding wardrobes with integrated profile LED lighting and walk-in dressing setups.</p>
@@ -550,7 +550,7 @@
         </div>
       </div>
       <div class="int-card fx" data-type="office">
-        <div class="media"><img src="/assets/img/jumeirah-card.jpg" alt="Executive Office Suite" loading="lazy"></div>
+        <div class="media"><img src="<%= staticImg('jumeirah-card', {w:600}) %>" alt="Executive Office Suite" loading="lazy"></div>
         <div class="body">
           <h3>Executive Boardrooms & Cabins</h3>
           <p>Laminate or veneer executive tables, acoustical ceiling panels, soundproof glass partitions, and AV integrations.</p>
@@ -559,7 +559,7 @@
         </div>
       </div>
       <div class="int-card fx" data-type="office">
-        <div class="media"><img src="/assets/img/sandranch-card.jpg" alt="Open Workspace Design" loading="lazy"></div>
+        <div class="media"><img src="<%= staticImg('sandranch-card', {w:600}) %>" alt="Open Workspace Design" loading="lazy"></div>
         <div class="body">
           <h3>Collaborative Coworking Areas</h3>
           <p>Open-desk cluster layouts, modular power tracks, ergonomic work benches, and vibrant cafeteria zones.</p>
@@ -568,7 +568,7 @@
         </div>
       </div>
       <div class="int-card fx" data-type="office">
-        <div class="media"><img src="/assets/img/backwater-hero.jpg" alt="Turnkey Retail Interior" loading="lazy"></div>
+        <div class="media"><img src="<%= staticImg('backwater-hero', {w:600}) %>" alt="Turnkey Retail Interior" loading="lazy"></div>
         <div class="body">
           <h3>Turnkey Retail Fitouts</h3>
           <p>Retail showroom design, product display stands, brand-identity integration, and glass storefronts.</p>

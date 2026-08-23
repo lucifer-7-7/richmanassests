@@ -114,13 +114,14 @@ app.set('views', path.join(__dirname, 'views'));
 app.set('trust proxy', 1); // behind Vercel — req.protocol/req.ip must reflect X-Forwarded-* headers
 
 // ── Global template locals ────────────────────────────────────────
-const { cldOptimize } = require('./lib/cloudinary');
+const { cldOptimize, staticImg } = require('./lib/cloudinary');
 app.use((req, res, next) => {
   res.locals.flash  = req.session.flash  || null;
   res.locals.admin  = req.session.admin  || false;
   res.locals.agent  = req.session.agent  || null;
   res.locals.path   = req.path;
   res.locals.cldOptimize = cldOptimize;
+  res.locals.staticImg = staticImg;
   delete req.session.flash;
   next();
 });

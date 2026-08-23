@@ -10,7 +10,7 @@
   var _geoPlacename = (typeof locals.geoPlace !== 'undefined' && locals.geoPlace)
     ? (locals.geoPlace.indexOf('Karnataka') !== -1 ? locals.geoPlace : (locals.geoPlace + ', Karnataka, India'))
     : 'Udupi, Karnataka, India';
-  var _ogImg = (typeof locals.ogImage !== 'undefined' && locals.ogImage) ? locals.ogImage : (_site + '/assets/img/site-hero.jpg');
+  var _ogImg = (typeof locals.ogImage !== 'undefined' && locals.ogImage) ? locals.ogImage : staticImg('site-hero', {w:1200});
   if (_ogImg.indexOf('http') !== 0) _ogImg = _site + (_ogImg.charAt(0) === '/' ? '' : '/') + _ogImg;
   var _ogType = (typeof locals.ogType !== 'undefined' && locals.ogType) ? locals.ogType : 'website';
   var _robots = (typeof locals.robots !== 'undefined' && locals.robots) ? locals.robots : 'index,follow,max-image-preview:large,max-snippet:-1,max-video-preview:-1';
@@ -91,7 +91,7 @@
     "width": 512,
     "height": 512
   },
-  "image": "<%= _site %>/assets/img/site-hero.jpg",
+  "image": "<%= staticImg('site-hero', {w:1200}) %>",
   "telephone": "+919380939961",
   "email": "hello@richmanassets.com",
   "priceRange": "₹₹₹",

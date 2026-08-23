@@ -100,6 +100,16 @@
   }
   .dt-gallery-head .pbadge.sale { background: var(--gold-deep); color: #FFF; border: 0; }
   .dt-gallery-head .pbadge.rent { background: #2F6F8A; color: #FFF; border: 0; }
+  .btn-share-wa {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 7px 14px; border-radius: var(--r-pill);
+    background: var(--paper-2); border: 1px solid var(--line); color: var(--ink-2);
+    font-family: var(--f-mono); font-size: 11px; letter-spacing: .06em; text-transform: uppercase; font-weight: 600;
+    transition: background .18s, border-color .18s, color .18s;
+  }
+  .btn-share-wa svg { color: #25D366; }
+  .btn-share-wa:hover { background: #25D366; border-color: #25D366; color: #FFF; }
+  .btn-share-wa:hover svg { color: #FFF; }
 
   /* Dynamic Desktop Gallery Grid */
   .dt-gallery-grid {
@@ -293,6 +303,7 @@ body.has-prop-cta .floaters { display: none !important; }
 .prop-sticky-cta .cta-price .p{font-family:var(--f-display);font-size:16px;font-weight:600;letter-spacing:-.01em;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--ink);max-width:100%;}
 .prop-sticky-cta .cta-price .t{font-family:var(--f-mono);font-size:9px;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
 .prop-sticky-cta .cta-actions{display:flex;align-items:center;gap:8px;flex:0 0 auto;}
+.prop-sticky-cta .cta-share{width:42px;height:42px;background:var(--paper-2);color:var(--ink-2);border:1px solid var(--line);border-radius:50%;display:grid;place-items:center;flex:none;}
 .prop-sticky-cta .cta-wa{width:42px;height:42px;background:#25D366;color:#fff;border-radius:50%;display:grid;place-items:center;flex:none;}
 .prop-sticky-cta .cta-wa svg{width:20px;height:20px}
 .prop-sticky-cta .cta-btn{padding:10px 20px;background:var(--ink);color:var(--paper);border-radius:100px;display:inline-flex;align-items:center;justify-content:center;font-size:13px;font-weight:600;letter-spacing:.01em;min-height:42px;transition:background .18s;white-space:nowrap;flex:none;}
