@@ -31,11 +31,26 @@
   .paste-card textarea{width:100%;padding:16px;border:1.5px solid var(--line);border-radius:var(--r-sm);font:inherit;font-size:14px;font-family:'Inter',monospace;color:var(--ink);outline:none;min-height:120px;resize:vertical;transition:border-color .18s, box-shadow .18s}
   .paste-card textarea:focus{border-color:var(--ink);box-shadow:0 0 0 3.5px rgba(23,21,15,0.08)}
   .paste-actions{display:flex;gap:12px;margin-top:16px}
-  .btn-primary{padding:13px 28px;background:var(--ink);color:#fff;border:0;border-radius:var(--r-pill);font:inherit;font-size:14px;font-weight:700;cursor:pointer;transition:.2s;box-shadow:0 4px 14px rgba(0,0,0,0.12)}
+  .btn-primary{padding:13px 28px;background:var(--ink);color:#fff;border:0;border-radius:var(--r-pill);font:inherit;font-size:14px;font-weight:700;cursor:pointer;transition:.2s;box-shadow:0 4px 14px rgba(0,0,0,0.12);display:inline-flex;align-items:center;gap:8px}
   .btn-primary:hover{background:#2A2A32;transform:translateY(-1px)}
   .btn-primary:disabled{opacity:.5;cursor:not-allowed;transform:none}
-  .btn-secondary{padding:13px 22px;background:var(--surface2);border:1px solid transparent;border-radius:var(--r-pill);font:inherit;font-size:14px;font-weight:700;color:var(--ink-2);cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;transition:.18s}
+  .btn-secondary{padding:13px 22px;background:var(--surface2);border:1px solid transparent;border-radius:var(--r-pill);font:inherit;font-size:14px;font-weight:700;color:var(--ink-2);cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:8px;transition:.18s}
   .btn-secondary:hover{background:var(--ink);color:#fff}
+
+  /* Buttons that show real async work: .is-loading disables + swaps in a spinner,
+     the label text stays in the DOM (not replaced) so nothing needs restoring. */
+  .btn-spinner{display:none;width:14px;height:14px;border-radius:50%;border:2px solid rgba(255,255,255,.35);border-top-color:#fff;animation:btn-spin .7s linear infinite}
+  .btn-secondary .btn-spinner{border-color:rgba(59,54,44,.25);border-top-color:var(--ink-2)}
+  .btn-rewrite .btn-spinner{border-color:rgba(59,54,44,.25);border-top-color:var(--ink-2)}
+  @keyframes btn-spin{to{transform:rotate(360deg)}}
+  button.is-loading{pointer-events:none;opacity:.85}
+  button.is-loading .btn-spinner{display:inline-block}
+
+  .field-label-row{display:flex;align-items:center;justify-content:space-between;gap:10px}
+  .field-label-row label{margin-top:0}
+  .btn-rewrite{padding:6px 12px;background:var(--surface2);border:1px solid var(--line);border-radius:var(--r-pill);font:inherit;font-size:11.5px;font-weight:700;color:var(--ink-2);cursor:pointer;display:inline-flex;align-items:center;gap:6px;transition:.18s}
+  .btn-rewrite:hover{background:var(--ink);color:#fff}
+  .btn-rewrite:disabled{opacity:.55;cursor:not-allowed}
 
   .review-card{background:var(--white);border-radius:var(--r);padding:clamp(22px,4vw,36px);border:1px solid var(--line);display:none;padding-bottom:calc(clamp(22px,4vw,36px) + 120px)}
   .review-card.show{display:block}
@@ -95,6 +110,14 @@
   .status-loading{background:#EBF3FF;color:#0066CC;display:none}
   .status-error{background:#FDF2F2;color:#D93838;display:none}
   .status-success{background:#F0FAF4;color:#27694A;display:none}
+  #video-status.status-loading{background:#EBF3FF;color:#0066CC}
+
+  .video-progress-bar{width:100%;height:4px;background:var(--line);border-radius:999px;margin:12px 0 0;overflow:hidden}
+  .video-progress-fill{height:100%;background:var(--ink);width:0%;transition:width .35s ease-out}
+  /* Shown instead of a fixed width when the server has no known video duration to
+     compute a real percent from — an honest "still working" signal, not a guess. */
+  .video-progress-fill.indeterminate{width:30%!important;animation:video-progress-slide 1.1s ease-in-out infinite;transition:none}
+  @keyframes video-progress-slide{0%{margin-left:-30%}100%{margin-left:100%}}
 </style>
 </head>
 <body>
@@ -125,8 +148,12 @@
     </div>
     <textarea id="paste-input" placeholder="Paste WhatsApp broker message, property listing, or any unstructured property description…"></textarea>
     <div class="paste-actions">
-      <button id="extract-btn" class="btn-primary" type="button">Extract details →</button>
+      <button id="extract-btn" class="btn-primary" type="button">
+        <span class="btn-label">Extract details →</span>
+        <span class="btn-spinner" aria-hidden="true"></span>
+      </button>
     </div>
+    <div id="extract-status" class="status-msg status-error" style="display:none;margin-top:14px"></div>
   </div>
 
   <!-- REVIEW FORM -->
@@ -213,27 +240,49 @@
       <div class="section">
         <div class="section-head"><h3>Photos</h3></div>
         <div class="photo-zone" id="photo-zone">
-          <div class="photo-zone-label">Tap to choose photos, or drag them here</div>
+          <div class="photo-zone-label">Tap to choose photos, or drag them here — or drop a walkthrough video to auto-extract photos</div>
           <div style="font-size:11px;color:var(--muted)">JPG, PNG or WebP · up to 24 · first photo becomes the cover</div>
         </div>
-        <input type="file" id="photo-input" name="gallery" multiple accept="image/jpeg,image/png,image/webp" style="display:none">
+        <input type="file" id="photo-input" name="gallery" multiple accept="image/jpeg,image/png,image/webp,video/mp4,video/quicktime,video/webm,video/x-matroska" style="display:none">
+        <div id="video-status" class="status-msg status-error" style="display:none;margin-top:14px"></div>
         <div id="photo-grid"></div>
+        <div id="video-progress" style="display:none">
+          <div class="video-progress-bar"><div class="video-progress-fill"></div></div>
+        </div>
         <div class="read-photos-row" id="read-photos-row">
-          <button type="button" class="btn-secondary" id="read-photos-btn">Read photos →</button>
+          <button type="button" class="btn-secondary" id="read-photos-btn">
+            <span class="btn-label">Read photos →</span>
+            <span class="btn-spinner" aria-hidden="true"></span>
+          </button>
           <p class="read-photos-hint">Reads only what is visible in the photos — fittings, finishes, views, surroundings. It cannot see the price, the paperwork or anything outside the frame. Adds to your features; never replaces what you have typed.</p>
+          <div id="read-photos-status" class="status-msg status-error" style="display:none"></div>
         </div>
       </div>
 
       <div class="section">
         <div class="section-head"><h3>Details</h3></div>
         <div class="field">
-          <label>Setting / Location highlights</label>
+          <div class="field-label-row">
+            <label>Setting / Location highlights</label>
+            <button type="button" class="btn-rewrite" data-rewrite-target="field-setting_body" data-rewrite-field="setting_body">
+              <span class="btn-label">✨ Rewrite</span>
+              <span class="btn-spinner" aria-hidden="true"></span>
+            </button>
+          </div>
           <textarea name="setting_body" id="field-setting_body" style="min-height:80px"></textarea>
         </div>
+        <div id="rewrite-status-setting_body" class="status-msg status-error" style="display:none"></div>
         <div class="field">
-          <label>Amenities / Features</label>
+          <div class="field-label-row">
+            <label>Amenities / Features</label>
+            <button type="button" class="btn-rewrite" data-rewrite-target="field-amenities" data-rewrite-field="amenities">
+              <span class="btn-label">✨ Rewrite</span>
+              <span class="btn-spinner" aria-hidden="true"></span>
+            </button>
+          </div>
           <textarea name="amenities" id="field-amenities" style="min-height:80px" placeholder="Enter each amenity on a new line or comma-separated"></textarea>
         </div>
+        <div id="rewrite-status-amenities" class="status-msg status-error" style="display:none"></div>
       </div>
 
       <div class="section">
@@ -245,7 +294,11 @@
 
       <div class="form-actions">
         <div class="form-actions-inner">
-          <button class="btn-primary" type="submit">Save property →</button>
+          <div id="save-status" class="status-msg status-error" style="display:none;flex-basis:100%;order:-1"></div>
+          <button class="btn-primary" type="submit" id="save-btn">
+            <span class="btn-label">Save property →</span>
+            <span class="btn-spinner" aria-hidden="true"></span>
+          </button>
           <button class="btn-reset" type="button" id="reset-btn">Clear &amp; start over</button>
         </div>
       </div>
@@ -268,31 +321,59 @@ const statusLoading = document.getElementById('status-loading');
 const statusError = document.getElementById('status-error');
 const statusSuccess = document.getElementById('status-success');
 
-// Extract button click
-extractBtn.addEventListener('click', async function() {
-  const text = pasteInput.value.trim();
-  if (!text) {
-    showStatus('error', 'Please paste some text first.');
-    return;
-  }
-  showStatus('loading', 'Extracting details from text…');
+// Puts a button into a disabled+spinning state for the life of an async task —
+// re-entering while .is-loading is set is a no-op, which is the actual double-
+// submit fix (not just a visual spinner).
+async function withButtonLoading(btn, task) {
+  if (btn.classList.contains('is-loading')) return;
+  btn.classList.add('is-loading');
+  btn.disabled = true;
   try {
-    const res = await fetch('/admin/quick-add/extract', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ text })
-    });
-    if (!res.ok) {
-      const err = await res.json();
-      throw new Error(err.error || 'Extraction failed');
-    }
-    const data = await res.json();
-    populateForm(data);
-    reviewCard.classList.add('show');
-    showStatus('');
-  } catch (err) {
-    showStatus('error', 'Error: ' + err.message);
+    return await task();
+  } finally {
+    btn.classList.remove('is-loading');
+    btn.disabled = false;
   }
+}
+
+function showLocalStatus(el, msg) {
+  el.textContent = msg;
+  el.style.display = 'block';
+}
+
+function clearLocalStatus(el) {
+  el.style.display = 'none';
+  el.textContent = '';
+}
+
+const extractStatusEl = document.getElementById('extract-status');
+
+// Extract button click
+extractBtn.addEventListener('click', function() {
+  withButtonLoading(extractBtn, async function() {
+    const text = pasteInput.value.trim();
+    clearLocalStatus(extractStatusEl);
+    if (!text) {
+      showLocalStatus(extractStatusEl, 'Please paste some text first.');
+      return;
+    }
+    try {
+      const res = await fetch('/admin/quick-add/extract', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text })
+      });
+      if (!res.ok) {
+        const err = await res.json();
+        throw new Error(err.error || 'Extraction failed');
+      }
+      const data = await res.json();
+      populateForm(data);
+      reviewCard.classList.add('show');
+    } catch (err) {
+      showLocalStatus(extractStatusEl, 'Error: ' + err.message);
+    }
+  });
 });
 
 function populateForm(data) {
@@ -384,22 +465,166 @@ function renderPhotos() {
   readPhotosRow.classList.toggle('show', photoInput.files.length > 0);
 }
 
-photoInput.addEventListener('change', renderPhotos);
+photoInput.addEventListener('change', function() {
+  // Check if any files are videos
+  const files = Array.from(photoInput.files);
+  const videoFiles = files.filter(f => f.type.startsWith('video/'));
+  const photoFiles = files.filter(f => !f.type.startsWith('video/'));
+
+  if (videoFiles.length > 0) {
+    // Handle video extraction
+    handleVideoExtraction(videoFiles[0]);
+    // Keep only the non-video files in photoInput for now
+    const dt = new DataTransfer();
+    photoFiles.forEach(f => dt.items.add(f));
+    photoInput.files = dt.files;
+  }
+
+  renderPhotos();
+});
+
+// Stage labels match the {stage} values the server actually sends in its
+// NDJSON stream — this is a lookup, not a timer, so it can only show a stage
+// once the server has genuinely reached it.
+const VIDEO_STAGE_LABELS = {
+  uploaded: 'Video received, checking it…',
+  probed: 'Reading video length…',
+  extracting: 'Extracting frames…',
+  fallback: 'Few scene changes found — sampling frames at fixed intervals…',
+  reading: 'Packing up the frames…',
+  done: 'Done.',
+};
+
+async function showVideoStatus(msg) {
+  const el = document.getElementById('video-status');
+  el.textContent = msg;
+  el.style.display = 'block';
+}
+
+function clearVideoStatus() {
+  const el = document.getElementById('video-status');
+  el.style.display = 'none';
+  el.textContent = '';
+}
+
+async function handleVideoExtraction(videoFile) {
+  const progressDiv = document.getElementById('video-progress');
+  const progressFill = progressDiv.querySelector('.video-progress-fill');
+  progressDiv.style.display = 'block';
+  progressFill.style.width = '0%';
+  progressFill.classList.remove('indeterminate');
+  clearVideoStatus();
+  showStatus('loading', 'Uploading video…');
+
+  try {
+    const formData = new FormData();
+    formData.append('video', videoFile);
+
+    const res = await fetch('/admin/quick-add/extract-video-frames', { method: 'POST', body: formData });
+    if (!res.ok || !res.body) {
+      const data = await res.json().catch(() => null);
+      showStatus('');
+      showVideoStatus('Error: ' + ((data && data.error) || 'Could not process that video.'));
+      progressDiv.style.display = 'none';
+      return;
+    }
+
+    // Server streams one JSON object per line as it actually reaches each
+    // stage (see NDJSON in routes/admin.js) — read and render each as it
+    // arrives, so the bar reflects real ffmpeg progress, not a guess.
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let buffered = '';
+    let finalFrames = null;
+    let serverError = null;
+
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buffered += decoder.decode(value, { stream: true });
+
+      let newlineIdx;
+      while ((newlineIdx = buffered.indexOf('\n')) !== -1) {
+        const line = buffered.slice(0, newlineIdx).trim();
+        buffered = buffered.slice(newlineIdx + 1);
+        if (!line) continue;
+
+        let evt;
+        try { evt = JSON.parse(line); } catch (_) { continue; }
+
+        if (evt.stage === 'error') {
+          serverError = evt.error || 'Could not process that video.';
+          continue;
+        }
+        if (typeof evt.pct === 'number') {
+          progressFill.classList.remove('indeterminate');
+          progressFill.style.width = evt.pct + '%';
+        } else if (evt.stage === 'extracting') {
+          // No duration known for this video — show real "still working",
+          // not a fabricated percent.
+          progressFill.classList.add('indeterminate');
+        }
+        if (evt.stage && VIDEO_STAGE_LABELS[evt.stage]) showStatus('loading', VIDEO_STAGE_LABELS[evt.stage]);
+        if (evt.stage === 'done' && Array.isArray(evt.frames)) finalFrames = evt.frames;
+      }
+    }
+
+    if (serverError || !finalFrames) {
+      showStatus('');
+      showVideoStatus('Error: ' + (serverError || 'Video finished processing but returned no frames.'));
+      progressDiv.style.display = 'none';
+      return;
+    }
+
+    // Convert base64 data URLs back into File objects directly — fetch() on a
+    // data: URL is blocked by this page's CSP (connect-src 'self').
+    function dataUrlToFile(dataUrl, filename) {
+      const [header, base64] = dataUrl.split(',');
+      const mime = header.match(/:(.*?);/)[1];
+      const binary = atob(base64);
+      const bytes = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+      return new File([bytes], filename, { type: mime });
+    }
+
+    const frameFiles = finalFrames.map((dataUrl, idx) => dataUrlToFile(dataUrl, 'frame-' + (idx + 1) + '.jpg'));
+
+    // Append frame files to existing photos via DataTransfer
+    const dt = new DataTransfer();
+    Array.from(photoInput.files).forEach(f => dt.items.add(f));
+    frameFiles.forEach(f => dt.items.add(f));
+    photoInput.files = dt.files;
+
+    // Render them
+    renderPhotos();
+    progressDiv.style.display = 'none';
+
+    // Show review card if not already visible
+    if (!reviewCard.classList.contains('show')) {
+      reviewCard.classList.add('show');
+    }
+
+    showStatus('success', 'Extracted ' + frameFiles.length + ' frame' + (frameFiles.length === 1 ? '' : 's') + ' from video. Review them before saving.');
+  } catch (err) {
+    showStatus('');
+    showVideoStatus('Error: ' + err.message + ' — check your connection and try again.');
+    progressDiv.style.display = 'none';
+  }
+}
 
 // Reads the selected photos and MERGES what it finds into the form —
 // amenities are appended (case-insensitive de-dupe), setting_body is only
 // filled when the admin has left it empty.
-readPhotosBtn.addEventListener('click', async function() {
+const readPhotosStatusEl = document.getElementById('read-photos-status');
+
+readPhotosBtn.addEventListener('click', function() {
+  withButtonLoading(readPhotosBtn, async function() {
   const files = Array.from(photoInput.files);
+  clearLocalStatus(readPhotosStatusEl);
   if (!files.length) {
-    showStatus('error', 'Add some photos first.');
+    showLocalStatus(readPhotosStatusEl, 'Add some photos first.');
     return;
   }
-
-  const original = readPhotosBtn.textContent;
-  readPhotosBtn.disabled = true;
-  readPhotosBtn.textContent = 'Reading photos…';
-  showStatus('loading', 'Reading what is visible in those photos…');
 
   try {
     const formData = new FormData();
@@ -409,7 +634,7 @@ readPhotosBtn.addEventListener('click', async function() {
     // A crash upstream answers with an HTML error page, so never assume JSON.
     const data = await res.json().catch(function() { return null; });
     if (!res.ok || !data) {
-      showStatus('error', 'Error: ' + ((data && data.error) || 'Could not read those photos — check the server log.'));
+      showLocalStatus(readPhotosStatusEl, 'Error: ' + ((data && data.error) || 'Could not read those photos — check the server log.'));
       return;
     }
 
@@ -447,11 +672,9 @@ readPhotosBtn.addEventListener('click', async function() {
       ? parts.join(' ') + ' Check them before saving.'
       : 'Nothing new found in those photos.');
   } catch (err) {
-    showStatus('error', 'Error: ' + err.message);
-  } finally {
-    readPhotosBtn.disabled = false;
-    readPhotosBtn.textContent = original;
+    showLocalStatus(readPhotosStatusEl, 'Error: ' + err.message);
   }
+  });
 });
 
 photoGrid.addEventListener('click', function(e) {
@@ -465,16 +688,21 @@ photoGrid.addEventListener('click', function(e) {
 });
 
 // Form submit
-reviewForm.addEventListener('submit', async function(e) {
+const saveBtn = document.getElementById('save-btn');
+const saveStatusEl = document.getElementById('save-status');
+
+reviewForm.addEventListener('submit', function(e) {
   e.preventDefault();
+  withButtonLoading(saveBtn, async function() {
   const formData = new FormData(reviewForm);
+  clearLocalStatus(saveStatusEl);
   try {
     const res = await fetch('/admin/quick-add', { method: 'POST', body: formData });
     // A crash upstream answers with an HTML error page, so never assume JSON —
     // parsing it blind turns a real error into "Unexpected token '<'".
     const result = await res.json().catch(function() { return null; });
     if (!res.ok || !result) {
-      showStatus('error', 'Error: ' + ((result && result.error) || 'Save failed — check the server log.'));
+      showLocalStatus(saveStatusEl, 'Error: ' + ((result && result.error) || 'Save failed — check the server log.'));
       return;
     }
     showStatus('success', 'Property saved! You can add another.');
@@ -486,8 +714,9 @@ reviewForm.addEventListener('submit', async function(e) {
     reviewCard.classList.remove('show');
     setTimeout(() => { showStatus(''); }, 3000);
   } catch (err) {
-    showStatus('error', 'Error: ' + err.message);
+    showLocalStatus(saveStatusEl, 'Error: ' + err.message);
   }
+  });
 });
 
 resetBtn.addEventListener('click', function() {
@@ -498,6 +727,41 @@ resetBtn.addEventListener('click', function() {
   readPhotosRow.classList.remove('show');
   reviewCard.classList.remove('show');
   showStatus('');
+});
+
+// AI rewrite — cleans up prose in a field without inventing facts. Each button
+// carries which textarea and which prompt profile ("field") it targets.
+document.querySelectorAll('.btn-rewrite').forEach(function(btn) {
+  const targetId = btn.dataset.rewriteTarget;
+  const field = btn.dataset.rewriteField;
+  const textarea = document.getElementById(targetId);
+  const statusEl = document.getElementById('rewrite-status-' + field);
+
+  btn.addEventListener('click', function() {
+    withButtonLoading(btn, async function() {
+      const text = textarea.value.trim();
+      clearLocalStatus(statusEl);
+      if (!text) {
+        showLocalStatus(statusEl, 'Write a little first — there is nothing here to rewrite.');
+        return;
+      }
+      try {
+        const res = await fetch('/admin/quick-add/rewrite', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ text, field })
+        });
+        const data = await res.json().catch(function() { return null; });
+        if (!res.ok || !data) {
+          showLocalStatus(statusEl, 'Error: ' + ((data && data.error) || 'Could not rewrite that text.'));
+          return;
+        }
+        textarea.value = data.text;
+      } catch (err) {
+        showLocalStatus(statusEl, 'Error: ' + err.message);
+      }
+    });
+  });
 });
 
 function showStatus(type, msg) {

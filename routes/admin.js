@@ -3,6 +3,11 @@ const express  = require('express');
 const router   = express.Router();
 const bcrypt   = require('bcryptjs');
 const multer   = require('multer');
+const fs       = require('fs');
+const path     = require('path');
+const crypto   = require('crypto');
+const os       = require('os');
+const ffmpeg   = require('fluent-ffmpeg');
 const { getDB, check } = require('../db/db');
 const propSvc  = require('../services/propertyService');
 const agentSvc = require('../services/agentService');
@@ -10,7 +15,11 @@ const { getAllOrders, initiateRefund } = require('../services/paymentService');
 const { getPromoBanner, updatePromoBanner, getUseDummyData, setUseDummyData, getHeroPropertyIds, setHeroPropertyIds } = require('../lib/settings');
 const { logSecurityEvent } = require('../lib/securityLog');
 const { authLimiter } = require('../middleware/rateLimiter');
-const { extractPropertyFromText, extractFromPhotos } = require('../lib/geminiExtract');
+const { extractPropertyFromText, extractFromPhotos, rewriteText } = require('../lib/geminiExtract');
+
+// Set ffmpeg path once at module load
+ffmpeg.setFfmpegPath(require('ffmpeg-static'));
+ffmpeg.setFfprobePath(require('ffprobe-static').path);
 
 // ── CSRF Protection: Verify Host Origin for all POST/PUT/DELETE requests ──
 router.use((req, res, next) => {
@@ -50,6 +59,9 @@ router.use((req, res, next) => {
 
 // ── upload ────────────────────────────────────────────────────────
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 8 * 1024 * 1024 } });
+
+// Video upload for frame extraction (100MB limit)
+const uploadVideo = multer({ storage: multer.memoryStorage(), limits: { fileSize: 100 * 1024 * 1024 } });
 
 async function uploadToCloudinaryBuffer(buffer, publicId) {
   if (!process.env.CLOUDINARY_CLOUD_NAME) return null;
@@ -385,6 +397,21 @@ function acceptPhotos(req, res, next) {
   });
 }
 
+function acceptVideo(req, res, next) {
+  uploadVideo.single('video')(req, res, err => {
+    if (!err) return next();
+
+    const tooBig = err.code === 'LIMIT_FILE_SIZE';
+    console.error('[quick-add] video upload rejected:', err.code || err.message);
+
+    return res.status(400).json({
+      error: tooBig
+        ? 'That video is over 100 MB. Use a smaller clip or a shorter format.'
+        : 'Could not read that video. Try a different file.',
+    });
+  });
+}
+
 router.post('/quick-add', requireAdmin, acceptPhotos, async (req, res) => {
   const db = getDB();
   const body = req.body;
@@ -475,6 +502,186 @@ router.post('/quick-add/analyze-photos', requireAdmin, acceptPhotos, async (req,
     return res.status(500).json({ error: err.message });
   }
 });
+
+// ── QUICK ADD: REWRITE TEXT ────────────────────────────────────────
+// Cleans up admin-written prose (setting notes / amenities list) without
+// inventing facts — same key/model rotation as the extract paths.
+router.post('/quick-add/rewrite', requireAdmin, async (req, res) => {
+  const text = (req.body && req.body.text) || '';
+  const field = (req.body && req.body.field) || 'setting_body';
+  if (!text.trim()) {
+    return res.status(400).json({ error: 'Write a little first — there is nothing here to rewrite.' });
+  }
+  try {
+    const rewritten = await rewriteText(text, field);
+    return res.json({ text: rewritten });
+  } catch (err) {
+    console.error('[quick-add] rewrite failed:', err.message);
+    return res.status(500).json({ error: err.message });
+  }
+});
+
+// ── QUICK ADD: EXTRACT VIDEO FRAMES (streamed real progress) ──────
+// Responds with newline-delimited JSON (NDJSON): one {stage,pct} line per
+// real event as it happens, then a final {frames:[...]} or {error} line.
+// ffmpeg's own 'progress' event (percent of video duration processed) drives
+// the extraction percentage — nothing here is simulated or timer-based.
+router.post('/quick-add/extract-video-frames', requireAdmin, acceptVideo, async (req, res) => {
+  const tmpDir = os.tmpdir();
+  const videoId = crypto.randomUUID();
+  let tempVideoPath = null;
+  let framePaths = [];
+
+  res.setHeader('Content-Type', 'application/x-ndjson');
+  res.setHeader('Cache-Control', 'no-cache');
+  // Nginx/Vercel proxies buffer by default, which would defeat streaming —
+  // harmless to set even when nothing in front of this server honours it.
+  res.setHeader('X-Accel-Buffering', 'no');
+
+  const send = (obj) => res.write(JSON.stringify(obj) + '\n');
+
+  try {
+    if (!req.file) {
+      send({ stage: 'error', error: 'No video file provided.' });
+      return res.end();
+    }
+
+    const videoMimetype = req.file.mimetype || '';
+    const allowedMimetypes = ['video/mp4', 'video/quicktime', 'video/webm', 'video/x-matroska'];
+    if (!allowedMimetypes.includes(videoMimetype)) {
+      send({ stage: 'error', error: `Unsupported video format. Accepted: ${allowedMimetypes.join(', ')}` });
+      return res.end();
+    }
+
+    send({ stage: 'uploaded', pct: 5 });
+
+    const ext = videoMimetype === 'video/quicktime' ? '.mov' : (videoMimetype === 'video/webm' ? '.webm' : (videoMimetype === 'video/x-matroska' ? '.mkv' : '.mp4'));
+    tempVideoPath = path.join(tmpDir, videoId + ext);
+    fs.writeFileSync(tempVideoPath, req.file.buffer);
+
+    // Real duration, read via ffprobe, so ffmpeg's percent progress means something.
+    const durationSec = await new Promise((resolve) => {
+      ffmpeg.ffprobe(tempVideoPath, (err, data) => {
+        resolve(err ? 0 : (data.format?.duration || 0));
+      });
+    });
+    send({ stage: 'probed', pct: 10 });
+
+    const frameTemplate = path.join(tmpDir, videoId + '-frame-%02d.jpg');
+    let frameCount = 0;
+
+    await new Promise((resolve, reject) => {
+      ffmpeg(tempVideoPath)
+        .outputOptions([
+          '-vf', "select='gt(scene,0.28)',showinfo",
+          '-vsync', 'vfr',
+          '-frames:v', '12',
+          '-q:v', '3'
+        ])
+        .output(frameTemplate)
+        .on('progress', (p) => {
+          // p.percent is unreliable for filtered output, so derive from the
+          // timemark ffmpeg reports against the real probed duration. When
+          // duration is unknown (some containers omit it) send no pct at all
+          // rather than invent one — the client shows an indeterminate bar.
+          const seconds = timemarkToSeconds(p.timemark);
+          const evt = { stage: 'extracting' };
+          if (durationSec > 0) evt.pct = Math.min(85, 10 + Math.round((seconds / durationSec) * 75));
+          send(evt);
+        })
+        .on('end', () => {
+          for (let i = 1; i <= 12; i++) {
+            const frameFile = path.join(tmpDir, videoId + '-frame-' + String(i).padStart(2, '0') + '.jpg');
+            if (fs.existsSync(frameFile)) {
+              frameCount++;
+              framePaths.push(frameFile);
+            } else {
+              break;
+            }
+          }
+          resolve();
+        })
+        .on('error', reject)
+        .run();
+    });
+
+    // Fallback: if we got fewer than 4 frames, try fixed interval
+    if (frameCount < 4) {
+      framePaths = [];
+      frameCount = 0;
+      send({ stage: 'fallback', pct: 60 });
+      const fallbackTemplate = path.join(tmpDir, videoId + '-fb-%02d.jpg');
+
+      await new Promise((resolve, reject) => {
+        ffmpeg(tempVideoPath)
+          .outputOptions([
+            '-vf', 'fps=1/3',
+            '-frames:v', '12',
+            '-q:v', '3'
+          ])
+          .output(fallbackTemplate)
+          .on('progress', (p) => {
+            const seconds = timemarkToSeconds(p.timemark);
+            const evt = { stage: 'extracting' };
+            if (durationSec > 0) evt.pct = Math.min(90, 60 + Math.round((seconds / durationSec) * 25));
+            send(evt);
+          })
+          .on('end', () => {
+            for (let i = 1; i <= 12; i++) {
+              const frameFile = path.join(tmpDir, videoId + '-fb-' + String(i).padStart(2, '0') + '.jpg');
+              if (fs.existsSync(frameFile)) {
+                frameCount++;
+                framePaths.push(frameFile);
+              } else {
+                break;
+              }
+            }
+            resolve();
+          })
+          .on('error', reject)
+          .run();
+      });
+    }
+
+    send({ stage: 'reading', pct: 92 });
+
+    const frames = [];
+    for (const framePath of framePaths) {
+      const buffer = fs.readFileSync(framePath);
+      frames.push('data:image/jpeg;base64,' + buffer.toString('base64'));
+    }
+
+    send({ stage: 'done', pct: 100, frames });
+    res.end();
+  } catch (err) {
+    console.error('[quick-add] video extraction failed:', err.message);
+    send({ stage: 'error', error: 'Could not process that video. Try a shorter clip or a different format.' });
+    res.end();
+  } finally {
+    try {
+      if (tempVideoPath && fs.existsSync(tempVideoPath)) {
+        fs.unlinkSync(tempVideoPath);
+      }
+      for (const framePath of framePaths) {
+        if (fs.existsSync(framePath)) {
+          fs.unlinkSync(framePath);
+        }
+      }
+    } catch (cleanupErr) {
+      console.error('[quick-add] cleanup failed:', cleanupErr.message);
+    }
+  }
+});
+
+// 'HH:MM:SS.ms' -> seconds, as reported by ffmpeg's progress event.
+function timemarkToSeconds(timemark) {
+  if (!timemark) return 0;
+  const parts = String(timemark).split(':').map(Number);
+  if (parts.some(Number.isNaN)) return 0;
+  while (parts.length < 3) parts.unshift(0);
+  const [h, m, s] = parts;
+  return h * 3600 + m * 60 + s;
+}
 
 // ── TOGGLE ACTIVE ─────────────────────────────────────────────────
 router.post('/property/:id/toggle', requireAdmin, async (req, res) => {
